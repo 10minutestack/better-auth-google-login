@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { db } from "@/db";
 import { user } from "@/db/schema";
 import { SignOutButton } from "@/components/sign-out-button";
+import { requireUser } from "@/lib/session";
 
 // /dashboard is already protected by proxy.ts
 export default function DashboardPage() {
@@ -19,6 +20,7 @@ export default function DashboardPage() {
 }
 
 async function Members() {
+  await requireUser();
   const members = await db.select().from(user);
 
   return (
