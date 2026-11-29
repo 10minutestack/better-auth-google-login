@@ -20,5 +20,12 @@ export const auth = betterAuth({
   },
 
   // Brute-force protection: Better Auth rate limiting is on by default in production.
+  rateLimit: {
+    enabled: true,
+    customRules: {
+      "/sign-in/email": { window: 60, max: 5 },
+      "/sign-up/email": { window: 60, max: 5 },
+    },
+  },
   plugins: [admin(), nextCookies()],
 });
