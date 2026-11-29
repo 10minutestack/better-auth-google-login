@@ -1,28 +1,27 @@
-# AI said my dashboard was protected. One fake cookie got in.
+# AI said my login was protected. 12 wrong passwords later, nothing had stopped me.
 
-Code for the **10 Minute Stack** video
-**"I Hacked My AI-Built Next.js App With One Fake Cookie"**.
+Code for the **10 Minute Stack** video about login brute force and rate limiting.
 Channel: https://www.youtube.com/@10minutestack
 
-Stack: Next.js 16 (App Router, `proxy.ts`), Better Auth, Drizzle ORM, Postgres.
+Stack: Next.js 16 (App Router), Better Auth, Drizzle ORM, Postgres.
 
 ## The bug in one sentence
 
-The AI-generated `proxy.ts` only checks that a session cookie **exists**.
-It never checks that the session is **real**, and the dashboard page trusted it.
-So any made-up cookie value opens `/dashboard` and leaks every user's email.
+The AI-generated auth config relied on Better Auth's *default* rate limiting, with a comment saying
+it is "on by default in production". That default is `enabled: options.rateLimit?.enabled ?? isProduction`,
+so in development (where you build and test every day) there is **no limit at all** on sign-in attempts.
 
 ## Two commits, before and after
 
 | Commit | What it is |
 |---|---|
-| `before-fix` (tag) | The AI-generated version. Vulnerable on purpose. |
-| `main` | The fix: `await requireUser()` next to the data. |
+| `before-fix` (tag) | The AI-generated version: no explicit rate limit. |
+| `main` | The fix: an explicit `rateLimit` block, 5 sign-in attempts per 60 seconds. |
 
 ```bash
 git checkout before-fix   # see the bug
 git checkout main         # see the fix
-git diff before-fix main  # the whole fix is 2 lines
+git diff before-fix main  # the whole fix is one small block
 ```
 
 ## Run it
@@ -43,61 +42,51 @@ Open http://localhost:3000.
 
 ## Reproduce the bug
 
-On the `before-fix` tag, with nobody signed in:
-
-**In the browser:** open DevTools (F12), go to the Console and run:
-
-```js
-document.cookie = "better-auth.session_token=fake; path=/"
-```
-
-Then open http://localhost:3000/dashboard. You see every user's name and email.
-
-**From the terminal:**
+`scripts/try-logins.sh` tries a few sign-ins in a row against **your own local dev server** and prints each status code.
 
 ```bash
-curl -s -H "Cookie: better-auth.session_token=fake" localhost:3000/dashboard \
-  | grep -oE "[a-z.]+@acme\.dev" | sort -u
+bash scripts/try-logins.sh 10                 # 10 wrong passwords
 ```
 
-Six emails. On `main`, the same command prints nothing.
+On `before-fix`: ten `401 wrong password` lines. Nothing slows down or locks.
+
+On `main`: five `401`, then `429 too many requests`. Even the right password is refused until the 60-second window passes:
+
+```bash
+bash scripts/try-logins.sh 1 password123      # 429 right after the loop, 200 after a minute
+```
 
 ## The fix
 
-The proxy is a speed bump, not a lock. It does a fast, optimistic check
-(is there a cookie?) without touching the database. The real check has to run
-on the server, next to the data, where the session is validated:
-
-```tsx
-// src/app/dashboard/page.tsx
-import { requireUser } from "@/lib/session";
-
-async function Members() {
-  await requireUser();                     // validates the session, or redirects
-  const members = await db.select().from(user);
+```ts
+// src/lib/auth.ts
+export const auth = betterAuth({
   // ...
-}
+  rateLimit: {
+    enabled: true,
+    customRules: {
+      "/sign-in/email": { window: 60, max: 5 },
+      "/sign-up/email": { window: 60, max: 5 },
+    },
+  },
+});
 ```
 
-`requireUser()` lives in `src/lib/session.ts`. It calls `auth.api.getSession()`,
-which looks the session up in the database, and redirects to `/sign-in` if it is
-missing or invalid. `cache()` makes sure it runs once per request.
+`enabled: true` makes the limit the same in every environment. The custom rules make the login
+and sign-up endpoints much stricter than the global default.
+
+Note: the limit is keyed by client IP and path. In production behind a proxy or load balancer,
+make sure Better Auth sees the real client IP (see "Rate Limit" and "IP address" in the Better Auth docs),
+and use a shared storage (database or Redis) if you run more than one server instance.
 
 ## Three things to remember
 
-1. The proxy only looks at the cookie.
-2. Check the session next to the data, in every page, action and route handler that reads private data.
-3. Test it yourself with a fake cookie.
+1. "On by default in production" means off everywhere else, including where you test.
+2. Set security settings explicitly, so they don't depend on the environment.
+3. Test it yourself with a real loop of wrong passwords. It takes ten seconds.
 
-When you ask AI to write auth, ask it one more question:
-**"Where exactly is the session validated?"**
-
-## Other useful scripts
-
-| Script | What it does |
-|---|---|
-| `npm run make-admin -- you@example.com` | Gives a user the admin role (used in the next video) |
-| `npm run db:studio` | Opens Drizzle Studio to browse the database |
+When AI tells you something is on by default, ask one more question:
+**"Default under what conditions? In which environment? Checked how?"**
 
 ## Legal
 

@@ -19,5 +19,6 @@ export const auth = betterAuth({
     minPasswordLength: 8,
   },
 
+  // Brute-force protection: Better Auth rate limiting is on by default in production.
   plugins: [admin(), nextCookies()],
 });
