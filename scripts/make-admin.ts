@@ -1,10 +1,11 @@
-// Usage: npm run make-admin -- you@example.com
+// Usage: npm run make-admin -- you@example.com [role]   (role defaults to "admin")
 import { eq } from "drizzle-orm";
 import { db } from "../src/db";
 import { user } from "../src/db/schema";
 
 async function main() {
   const email = process.argv[2];
+  const role = process.argv[3] ?? "admin";
   if (!email) {
     console.error("Usage: npm run make-admin -- <email>");
     process.exit(1);
@@ -12,7 +13,7 @@ async function main() {
 
   const updated = await db
     .update(user)
-    .set({ role: "admin" })
+    .set({ role })
     .where(eq(user.email, email))
     .returning({ email: user.email, role: user.role });
 
