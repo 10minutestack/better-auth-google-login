@@ -5,7 +5,7 @@ import { db } from "@/db";
 import { user } from "@/db/schema";
 import { requireAdmin } from "@/lib/session";
 
-// The Admin button is hidden for non-admins, so only admins can reach this page.
+// Hiding the Admin button is only UI. Every read and every action checks the role on the server.
 export default function AdminPage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 p-6">
@@ -19,12 +19,14 @@ export default function AdminPage() {
 
 async function makeAdmin(formData: FormData) {
   "use server";
+  await requireAdmin();
   const id = String(formData.get("id"));
   await db.update(user).set({ role: "admin" }).where(eq(user.id, id));
   revalidatePath("/admin");
 }
 
 async function UsersTable() {
+  await requireAdmin();
   const users = await db.select().from(user).orderBy(desc(user.createdAt));
 
   return (
