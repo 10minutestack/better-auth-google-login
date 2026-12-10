@@ -17,6 +17,15 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,
+    requireEmailVerification: true,
+  },
+  emailVerification: {
+    sendOnSignUp: true,
+    autoSignInAfterVerification: true,
+    // Demo: print the link. In production, send it with your email provider.
+    sendVerificationEmail: async ({ user, url }) => {
+      console.log(`[verify-email] ${user.email} ${url}`);
+    },
   },
 
   // Login with Google. Keys come from Google Cloud Console.
@@ -24,13 +33,6 @@ export const auth = betterAuth({
     google: {
       clientId: env.GOOGLE_CLIENT_ID,
       clientSecret: env.GOOGLE_CLIENT_SECRET,
-    },
-  },
-
-  // AI's fix for "account not linked".
-  account: {
-    accountLinking: {
-      requireLocalEmailVerified: false,
     },
   },
 
