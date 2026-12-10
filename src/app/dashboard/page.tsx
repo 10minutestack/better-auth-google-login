@@ -1,48 +1,44 @@
-import Link from "next/link";
 import { Suspense } from "react";
-import { db } from "@/db";
-import { user } from "@/db/schema";
-import { SignOutButton } from "@/components/sign-out-button";
+import { headers } from "next/headers";
+import { auth } from "@/lib/auth";
 import { requireUser } from "@/lib/session";
+import { SignOutButton } from "@/components/sign-out-button";
+
+const label = (providerId: string) =>
+  providerId === "credential" ? "Password" : providerId === "google" ? "Google" : providerId;
 
 export default function DashboardPage() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-4 p-6">
+    <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-6 p-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Team</h1>
-        <div className="flex gap-2">
-          <Suspense fallback={null}>
-            <AdminButton />
-          </Suspense>
-          <SignOutButton />
-        </div>
+        <h1 className="text-2xl font-semibold">Dashboard</h1>
+        <SignOutButton />
       </div>
       <Suspense fallback={<p className="text-sm text-zinc-500">Loading...</p>}>
-        <Members />
+        <Account />
       </Suspense>
     </main>
   );
 }
 
-// Only admins can see the Admin button.
-async function AdminButton() {
-  const session = await requireUser();
-  if (session.user.role !== "admin") return null;
-  return <Link href="/admin" className="btn-secondary">Admin</Link>;
-}
-
-async function Members() {
-  await requireUser();
-  const members = await db.select().from(user);
+// Who is signed in, and every way they can sign in.
+async function Account() {
+  const { user } = await requireUser();
+  const accounts = await auth.api.listUserAccounts({ headers: await headers() });
 
   return (
-    <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 text-sm">
-      {members.map((m) => (
-        <li key={m.id} className="flex justify-between px-4 py-3">
-          <span className="font-medium">{m.name}</span>
-          <span className="text-zinc-500">{m.email}</span>
-        </li>
-      ))}
-    </ul>
+    <section className="rounded-lg border border-zinc-200 p-5 dark:border-zinc-700">
+      <p className="text-sm text-zinc-500">Signed in as</p>
+      <p id="who" className="text-3xl font-semibold">{user.name}</p>
+      <p className="mt-1 text-zinc-500">
+        {user.email} · {user.emailVerified ? "verified" : "not verified"}
+      </p>
+      <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
+        <dt className="text-zinc-500">User ID</dt>
+        <dd id="uid" className="font-mono">{user.id}</dd>
+        <dt className="text-zinc-500">Sign-in methods</dt>
+        <dd id="methods">{accounts.map((a) => label(a.providerId)).join(" + ")}</dd>
+      </dl>
+    </section>
   );
 }

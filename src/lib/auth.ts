@@ -19,7 +19,22 @@ export const auth = betterAuth({
     minPasswordLength: 8,
   },
 
-  // Brute-force protection: Better Auth rate limiting is on by default in production.
+  // Login with Google. Keys come from Google Cloud Console.
+  socialProviders: {
+    google: {
+      clientId: env.GOOGLE_CLIENT_ID,
+      clientSecret: env.GOOGLE_CLIENT_SECRET,
+    },
+  },
+
+  // AI's fix for "account not linked".
+  account: {
+    accountLinking: {
+      requireLocalEmailVerified: false,
+    },
+  },
+
+  // Rate limits on the login endpoints (from the rate limiting video).
   rateLimit: {
     enabled: true,
     customRules: {

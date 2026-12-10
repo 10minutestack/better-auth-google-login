@@ -1,5 +1,5 @@
 {
-  "name": "ai-auth-fake-cookie",
+  "name": "better-auth-google-login",
   "version": "0.1.0",
   "private": true,
   "scripts": {
